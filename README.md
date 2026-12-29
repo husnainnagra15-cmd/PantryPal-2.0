@@ -4,14 +4,16 @@ A recipe website with an AI assistant. Visitors can search, filter, sort and sav
 
 Course project for Web Application Development (Assignment 4), by Muhammad Hussnain (015, Group Leader) and Muhammad Anas (026, Group Member).
 
-Live site: https://pantrypal-assignment4.vercel.app
+Live site: https://pantrypal-2-0.vercel.app
 
 ## Features
 
 - Recipe library with search, meal filter, time filter and four sort orders
 - Recipe details page with an ingredient checklist
 - Save and un-save recipes from the home page, recipe library and recipe detail page (kept in MongoDB, per browser)
-- Pantry Match: ingredients are sent to Gemini together with our recipes; the answer is shown as a message plus recipe cards
+- Pantry Match uses Gemini for ingredient suggestions and falls back to local recipe matching after a provider error or a 10-second timeout.
+- Enter one dish name with **Any time** to look up ingredients and instructions from TheMealDB. Choose **Web recipes** for Google Search through Gemini when a dish lookup has no results.
+- Run `npm run check:connections` to check recipe read access and make a small Gemini request.
 - The assistant remembers the conversation, so follow-ups like "I have no oven" work
 - Contact form on the About page (stored in MongoDB)
 - Two mandatory individual Assignment 3 validation forms: Anas's meal request and Hussnain's recipe club form (client-side validation)
