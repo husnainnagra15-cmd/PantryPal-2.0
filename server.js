@@ -18,7 +18,33 @@ const { seedIfEmpty } = require("./lib/seed");
 const app = express();
 
 app.use(express.json({ limit: "20kb" })); // read JSON bodies, refuse big ones
-app.use(express.static(path.join(__dirname, "public"))); // the website
+const publicDir = path.join(__dirname, "public");
+const pages = {
+  "/": "index.html",
+  "/about": "pages/html/about.html",
+  "/forms": "pages/html/forms.html",
+  "/muhammad-hussnain": "formValidation/015_Muhammad_Hussnain.html",
+  "/muhammad-anas": "formValidation/026_Muhammad_Anas.html",
+  "/ai-kitchen": "pages/html/ai-kitchen.html",
+  "/recipes": "pages/html/recipes.html",
+};
+
+for (const [url, file] of Object.entries(pages)) {
+  app.get(url, (req, res) => res.sendFile(path.join(publicDir, file)));
+  app.get("/" + file, (req, res) => {
+    const query = req.originalUrl.slice(req.path.length);
+    res.redirect(301, url + query);
+  });
+}
+
+app.get("/pages/html/recipe.html", (req, res) => {
+  const { id } = req.query;
+  res.redirect(301, typeof id === "string" && /^[a-z0-9-]+$/i.test(id) ? "/recipes/" + id : "/recipes");
+});
+app.get("/recipes/:id([a-zA-Z0-9-]+)", (req, res) => {
+  res.sendFile(path.join(publicDir, "pages/html/recipe.html"));
+});
+app.use(express.static(publicDir));
 
 // ----- database connection -----
 // A serverless function can start many times, so we connect once and reuse the connection.
