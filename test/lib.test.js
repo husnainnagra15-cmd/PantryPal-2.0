@@ -53,4 +53,34 @@ const broken = p.parseReply("this is not json", recipes);
 assert.strictEqual(broken.message, "this is not json");
 assert.deepStrictEqual(broken.picks, []);
 
+const { localMatch } = require("../lib/match");
+const local = localMatch(recipes, ["EGGS", "rice"], 20, "");
+assert.strictEqual(local.picks[0].slug, "egg-fried-rice");
+assert.strictEqual(local.picks.length, 3);
+assert.deepStrictEqual(localMatch(recipes, ["tomatoes"], 10, "").picks.map(pick => pick.slug),
+  ["masala-omelette", "chana-chaat"]);
+assert.deepStrictEqual(localMatch(recipes, ["rice"], 10, "").picks, []);
+assert.deepStrictEqual(localMatch(recipes, ["kiwi"], null, "").picks, []);
+assert.match(localMatch(recipes, ["egg"], null, "Any tips?").message, /couldn't answer/);
+
+const { webReply } = require("../lib/gemini");
+const web = { title: "Recipe page", uri: "https://example.org/recipe" };
+const grounded = webReply({
+  text: "Try this recipe.",
+  candidates: [{ groundingMetadata: { groundingChunks: [
+    { web }, { web }, { web: { uri: "javascript:alert(1)" } }, {}
+  ] } }]
+});
+assert.deepStrictEqual(grounded.sources, [{ title: web.title, url: web.uri }]);
+assert.throws(() => webReply({ text: "No references" }), /No web sources/);
+
+const { mealDetails } = require("../lib/meals");
+const burger = mealDetails({
+  idMeal: "123", strMeal: "Burger", strIngredient1: "Bun", strMeasure1: "1",
+  strIngredient3: "Patty", strInstructions: "Toast bun.\r\n\r\nAdd cooked patty."
+});
+assert.deepStrictEqual(burger.ingredients, ["1 Bun", "Patty"]);
+assert.deepStrictEqual(burger.steps, ["Toast bun.", "Add cooked patty."]);
+assert.strictEqual(mealDetails({ idMeal: "123", strMeal: "Incomplete" }), null);
+
 console.log("All tests passed");
