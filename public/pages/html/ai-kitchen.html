@@ -19,8 +19,7 @@
       <div class="container section">
         <h1>Pantry Match</h1>
         <p class="lead">
-          Add what you have at home and ask the assistant. It is powered by Google Gemini
-          and can only suggest the recipes stored on this site.
+          Add your ingredients to find PantryPal recipes or explore recipes from around the world.
         </p>
 
         <div class="kitchen">
@@ -28,14 +27,15 @@
             <h2>Your pantry</h2>
 
             <form id="ingredient-form" novalidate>
-              <label for="ingredient-input">Add an ingredient</label>
+              <label for="ingredient-input">Add a dish or ingredient</label>
               <div class="search-row">
-                <input id="ingredient-input" type="text" placeholder="for example, tomato" maxlength="30">
+                <input id="ingredient-input" type="text" placeholder="e.g. burger or tomato" maxlength="30">
                 <button class="button" type="submit">Add</button>
               </div>
               <p id="ingredient-error" class="error"></p>
             </form>
 
+            <p class="muted">For a dish, add its name alone and select Any time.</p>
             <p class="label">Quick add</p>
             <!-- One listener on this div handles every button -->
             <div id="quick-add" class="button-group">
@@ -66,6 +66,13 @@
               </select>
             </div>
 
+            <div class="field">
+              <label for="recipe-source">Search in</label>
+              <select id="recipe-source">
+                <option value="local">PantryPal + online dish lookup</option>
+                <option value="web">Web recipes</option>
+              </select>
+            </div>
             <div class="button-row">
               <button id="ask-button" type="button" class="button">Find recipes</button>
               <button id="clear-pantry" type="button" class="button button-outline">Start over</button>
@@ -81,6 +88,7 @@
 
             <!-- The recipes the assistant picked -->
             <div id="match-results" class="card-grid"></div>
+            <article id="dish-details" class="box" tabindex="-1" hidden></article>
 
             <form id="follow-form" class="follow-form" hidden>
               <label for="follow-input">Ask a follow-up</label>

@@ -36,7 +36,8 @@ function readQuery(key) {
   options = { save: true/false, saved: true/false, note: "extra line" }
 */
 function buildRecipeCard(recipe, root, options) {
-  const detailsLink = "/recipes/" + encodeURIComponent(recipe.id);
+  const web = options.web;
+  const detailsLink = web ? web.url : "/recipes/" + encodeURIComponent(recipe.id);
 
   const card = makeElement("article", "recipe-card");
 
@@ -44,11 +45,21 @@ function buildRecipeCard(recipe, root, options) {
   const pictureLink = makeElement("a", "card-picture");
   pictureLink.href = detailsLink;
   const image = makeElement("img", "lazy");
-  image.dataset.src = root + "assets/images/" + recipe.image;
+  image.dataset.src = web ? web.image || "" : root + "assets/images/" + recipe.image;
   image.alt = recipe.alt;
   image.width = 452;
   image.height = 330;
   pictureLink.appendChild(image);
+  if (web) {
+    card.classList.add("web-card");
+    pictureLink.setAttribute("aria-label", recipe.name);
+    const showPublisher = () => {
+      pictureLink.textContent = web.publisher || web.title;
+      pictureLink.classList.add("source-panel");
+    };
+    if (!web.image) showPublisher();
+    else image.addEventListener("error", showPublisher, { once: true });
+  }
 
   // Text
   const body = makeElement("div", "card-body");
@@ -57,7 +68,8 @@ function buildRecipeCard(recipe, root, options) {
   titleLink.href = detailsLink;
   title.appendChild(titleLink);
   const description = makeElement("p", "card-description", recipe.description);
-  const facts = makeElement("p", "card-facts", recipe.minutes + " min  |  " + recipe.difficulty + "  |  serves " + recipe.servings);
+  const facts = makeElement("p", "card-facts", web ? web.publisher || "Web source" :
+    recipe.minutes + " min  |  " + recipe.difficulty + "  |  serves " + recipe.servings);
 
   body.appendChild(title);
   body.appendChild(description);
@@ -71,6 +83,21 @@ function buildRecipeCard(recipe, root, options) {
   const actions = makeElement("div", "card-actions");
   const viewLink = makeElement("a", "button button-small", "View recipe");
   viewLink.href = detailsLink;
+  if (web) {
+    if (!options.openRecipe) viewLink.textContent = "View recipe ↗";
+    for (const link of [pictureLink, titleLink, viewLink]) {
+      if (options.openRecipe) {
+        link.href = "#dish-details";
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          options.openRecipe();
+        });
+        continue;
+      }
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+  }
   actions.appendChild(viewLink);
 
   if (options.save) {

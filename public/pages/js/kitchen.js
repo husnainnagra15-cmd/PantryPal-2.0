@@ -15,10 +15,12 @@ document.addEventListener("DOMContentLoaded", function () {
   const pantryList = document.getElementById("pantry-list");
   const quickAdd = document.getElementById("quick-add");
   const timeSelect = document.getElementById("kitchen-time");
+  const sourceSelect = document.getElementById("recipe-source");
   const askButton = document.getElementById("ask-button");
   const status = document.getElementById("assistant-status");
   const conversation = document.getElementById("conversation");
   const results = document.getElementById("match-results");
+  const details = document.getElementById("dish-details");
   const followForm = document.getElementById("follow-form");
   const followInput = document.getElementById("follow-input");
   const followButton = document.getElementById("follow-button");
@@ -88,17 +90,70 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // Shows a question and the assistant's answer
-  function showAnswer(question, data) {
+  function addLink(parent, title, url) {
+    const link = makeElement("a", "recipe-source", title + " ↗");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    parent.appendChild(link);
+  }
+
+  function showDish(item, focus) {
+    details.replaceChildren(makeElement("h2", "", item.title));
+    details.hidden = false;
+    for (const [heading, tag, lines] of [
+      ["Ingredients", "ul", item.ingredients], ["Method", "ol", item.steps]
+    ]) {
+      details.appendChild(makeElement("h3", "", heading));
+      const list = makeElement(tag);
+      for (const line of lines) list.appendChild(makeElement("li", "", line));
+      details.appendChild(list);
+    }
+    addLink(details, "Source · " + item.publisher, item.url);
+    if (focus) {
+      details.focus({ preventScroll: true });
+      details.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function showAnswer(question, data, searchUrl) {
     if (question !== "") {
       conversation.appendChild(makeElement("p", "you-said", "You: " + question));
     }
     conversation.appendChild(makeElement("div", "assistant-message", data.message));
+    if (searchUrl) {
+      const links = makeElement("div", "web-recipes");
+      if (data.suggestions) {
+        const frame = document.createElement("iframe");
+        frame.title = "Google Search suggestions";
+        frame.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+        frame.srcdoc = data.suggestions;
+        links.appendChild(frame);
+      }
+      addLink(links, "Search these ingredients on Google", searchUrl);
+      conversation.appendChild(links);
+    }
 
     results.textContent = "";
+    details.hidden = true;
+    if (data.sources?.length) {
+      results.appendChild(makeElement("h3", "result-group", "Web recipes"));
+      for (const item of data.sources) {
+        const openRecipe = item.steps?.length && item.ingredients?.length
+          ? () => showDish(item, true) : null;
+        if (openRecipe && details.hidden) showDish(item, false);
+        results.appendChild(buildRecipeCard({
+          name: item.title,
+          alt: item.title,
+          description: item.description || "Open the original source for recipe details."
+        }, "", { web: item, openRecipe }));
+      }
+      if (data.picks.length) results.appendChild(makeElement("h3", "result-group", "PantryPal matches"));
+    }
     data.picks.forEach(function (pick) {
       results.appendChild(buildRecipeCard(pick.recipe, "../../", { save: false, note: pick.reason }));
     });
-    if (data.picks.length === 0) {
+    if (data.picks.length === 0 && !data.sources?.length) {
       showEmpty(results, "No recipe to show", "Try adding more ingredients or allowing more cooking time.");
     }
 
@@ -113,7 +168,19 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    status.textContent = "Asking the assistant...";
+    if (askButton.disabled) return;
+    const web = sourceSelect.value === "web";
+    const query = pantry.join(" ") + " recipes" +
+      (timeSelect.value === "all" ? "" : " under " + timeSelect.value + " minutes") + " " + question;
+    const searchUrl = web ? "https://www.google.com/search?q=" + encodeURIComponent(query.trim()) : null;
+    status.textContent = web ? "Searching the web for recipes…" : "Checking your ingredients…";
+    sourceSelect.disabled = true;
+    status.classList.add("loading");
+    const waiting = setTimeout(() => {
+      status.textContent = "Waiting for Gemini… PantryPal can also match recipes locally.";
+    }, 3000);
+    const clear = document.getElementById("clear-pantry");
+    clear.disabled = true;
     askButton.disabled = true;
     followButton.disabled = true;
     try {
@@ -121,6 +188,7 @@ document.addEventListener("DOMContentLoaded", function () {
         "/api/suggest",
         jsonRequest("POST", {
           visitorId: visitorId,
+          web,
           conversationId: conversationId,
           ingredients: pantry,
           maxMinutes: timeSelect.value,
@@ -128,16 +196,24 @@ document.addEventListener("DOMContentLoaded", function () {
         })
       );
       status.textContent = "";
-      showAnswer(question, data);
+      showAnswer(question, data, searchUrl);
     } catch (error) {
       status.textContent = error.message;
+      if (searchUrl) addLink(status, "Search these ingredients on Google", searchUrl);
+    } finally {
+      clearTimeout(waiting);
+      status.classList.remove("loading");
+      clear.disabled = false;
+      sourceSelect.disabled = false;
+      askButton.disabled = false;
+      followButton.disabled = false;
     }
-    askButton.disabled = false;
-    followButton.disabled = false;
   }
 
   // Back to a blank page and a new conversation
   function startOver() {
+    details.hidden = true;
+    details.replaceChildren();
     pantry.splice(0, pantry.length);
     conversationId = newConversationId();
     conversation.textContent = "";
